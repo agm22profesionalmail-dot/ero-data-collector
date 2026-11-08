@@ -15,7 +15,8 @@ const FIELDS = [
   "gear_shoes",
   "gear_shoes_variation",
   "weapon_main",
-  "anim_name"
+  "anim_name",
+  "render_poses"
 ];
 async function sha256(file) {
   const buf = await file.arrayBuffer();

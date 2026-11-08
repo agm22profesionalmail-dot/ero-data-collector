@@ -46,6 +46,7 @@ export const DEFAULT_PLAYER = {
   gear_shoes_variation: 0,
   weapon_main: NO_WEAPON,
   anim_name: "AW_BrandPoseCollectionA",
+  render_poses: [],
   color: { r: 0.965, g: 0.314, b: 0.996, a: 1 }
 };
 export const SHARE_OC_PUBLIC = true;

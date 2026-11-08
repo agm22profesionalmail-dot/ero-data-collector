@@ -794,17 +794,33 @@ function inkFormats(hex) {
     ["HSL", `hsl(${h}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`]
   ];
 }
+function infoToggle(strip, title, titleOpen) {
+  const toggle = el("button", { class: "edc-pcard-strip-toggle", type: "button", title: ta(title) }, "i");
+  toggle.setAttribute("aria-label", ta(title));
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = strip.dataset.expanded !== "true";
+    closeAllChoiceStrips(willOpen ? strip : null);
+    strip.dataset.expanded = willOpen ? "true" : "false";
+    toggle.dataset.open = String(willOpen);
+    toggle.setAttribute("aria-expanded", String(willOpen));
+    toggle.title = ta(willOpen ? titleOpen : title);
+  });
+  ensureStripOutsideCloser();
+  return toggle;
+}
 function inkRow(inkHex) {
   const formats = inkFormats(inkHex);
   const hex = formats[0][1];
   const strip = el("div", { class: "edc-pcard-strip edc-pcard-ink-strip" });
   strip.dataset.expanded = "false";
-  strip.append(el(
+  const head = el(
     "div",
     { class: "edc-pcard-ink-head" },
     el("div", { class: "edc-pcard-choice is-selected edc-pcard-ink-swatch", style: `background:${hex}`, title: hex }),
     el("span", { class: "edc-pcard-ink-hex" }, hex)
-  ));
+  );
   for (const [fmt, val] of formats) {
     const btn = el("button", { class: "edc-pcard-ink-copy", type: "button", title: ta("ink_copy") + " " + fmt }, ta("ink_copy"));
     btn.addEventListener("click", async (e) => {
@@ -823,54 +839,31 @@ function inkRow(inkHex) {
       btn
     ));
   }
-  const toggle = el("button", { class: "edc-pcard-strip-toggle", type: "button", title: ta("show_formats") }, "+");
-  toggle.setAttribute("aria-label", ta("show_formats"));
-  toggle.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const willOpen = strip.dataset.expanded !== "true";
-    closeAllChoiceStrips(willOpen ? strip : null);
-    strip.dataset.expanded = willOpen ? "true" : "false";
-    toggle.textContent = willOpen ? "−" : "+";
-    toggle.title = ta(willOpen ? "show_selected" : "show_formats");
-  });
-  ensureStripOutsideCloser();
-  return el("div", { class: "edc-pcard-field-value edc-pcard-choice-value" }, strip, toggle);
+  return el("div", { class: "edc-pcard-field-value edc-pcard-choice-value" }, head, infoToggle(strip, "show_formats", "show_selected"), strip);
 }
 function choiceStrip(options, selectedIdx, opts = {}) {
   const strip = el("div", { class: "edc-pcard-strip" });
   strip.dataset.expanded = "false";
-  const items = [];
-  options.forEach((o, i) => {
+  const mk = (o, selected) => {
     const w = el(
       "div",
-      { class: "edc-pcard-choice" + (i === selectedIdx ? " is-selected" : "") },
+      { class: "edc-pcard-choice" + (selected ? " is-selected" : "") },
       imgWithFallback(o.src, o.alt || "")
     );
     if (o.title)
       w.title = o.title;
-    items.push(w);
-  });
-  if (selectedIdx >= 0 && selectedIdx < items.length) {
-    strip.append(items[selectedIdx]);
-    items.forEach((it, i) => {
-      if (i !== selectedIdx)
-        strip.append(it);
-    });
-  } else
-    items.forEach((it) => strip.append(it));
-  const toggle = el("button", { class: "edc-pcard-strip-toggle", type: "button", title: ta(opts.showTitle || "show_all") }, "+");
-  toggle.setAttribute("aria-label", ta(opts.showTitle || "show_all"));
-  toggle.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const willOpen = strip.dataset.expanded !== "true";
-    closeAllChoiceStrips(willOpen ? strip : null);
-    strip.dataset.expanded = willOpen ? "true" : "false";
-    toggle.textContent = willOpen ? "−" : "+";
-    toggle.title = ta(willOpen ? "show_selected" : "show_all");
-    toggle.setAttribute("aria-label", ta(willOpen ? "show_selected" : "show_all"));
-  });
-  ensureStripOutsideCloser();
-  return el("div", { class: "edc-pcard-field-value edc-pcard-choice-value" }, strip, toggle);
+    return w;
+  };
+  options.forEach((o, i) => strip.append(mk(o, i === selectedIdx)));
+  const hasPick = selectedIdx >= 0 && selectedIdx < options.length;
+  const pick = options.length ? mk(options[hasPick ? selectedIdx : 0], hasPick) : null;
+  return el(
+    "div",
+    { class: "edc-pcard-field-value edc-pcard-choice-value" },
+    pick,
+    infoToggle(strip, opts.showTitle || "show_all", "show_selected"),
+    strip
+  );
 }
 function closeAllChoiceStrips(except) {
   document.querySelectorAll('.edc-pcard-strip[data-expanded="true"]').forEach((s) => {
@@ -879,7 +872,7 @@ function closeAllChoiceStrips(except) {
     s.dataset.expanded = "false";
     const t = s.parentElement && s.parentElement.querySelector(".edc-pcard-strip-toggle");
     if (t) {
-      t.textContent = "+";
+      t.dataset.open = "false";
     }
   });
 }

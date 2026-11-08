@@ -33,6 +33,7 @@ import {
   viaProxy
 } from "./store.js";
 import { createRenderSpin } from "./render_spin.js";
+import { renderPoseCard } from "./poses.js";
 import { el, clear, toast } from "./ui.js";
 import {
   captureRefFromUrl,
@@ -935,6 +936,7 @@ function renderCharacterSheet() {
     el("button", { class: "edc-btn edc-btn-primary edc-char-edit", type: "button", onClick: startEdit }, t("chars_edit")),
     shareSlot,
     note,
+    renderPoseCard({ selected: ch.data.render_poses || [], mode: "view" }),
     ch.slot > 0 ? renderCharacterDelete(ch) : null
   );
   const main = el(
@@ -1030,6 +1032,7 @@ function renderEditor() {
   appEl().append(cfg);
   renderConfigurator(cfg, state, () => updatePreview(preview));
   if (mode !== "artist_custom") {
+    appEl().append(renderPoseCard({ selected: state.render_poses || [], mode: "edit", onChange: (list) => { state.render_poses = list; } }));
     const bnr = el("div");
     appEl().append(bnr);
     renderBanner(bnr, state, () => updatePreview(preview));
@@ -1274,6 +1277,7 @@ function stateFromRow(row) {
     "gear_shoes_variation",
     "weapon_main",
     "anim_name",
+    "render_poses",
     "banner_path",
     "banner_sha256",
     "splattag_config",
