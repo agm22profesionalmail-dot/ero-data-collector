@@ -165,4 +165,4 @@ dest = Path(__file__).resolve().parent.parent / "assets" / "lang" / "names.json"
 dest.parent.mkdir(parents=True, exist_ok=True)
 dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(f"mush {ver}: head {len(out['head'])} · clothes {len(out['clothes'])} · shoes {len(out['shoes'])} · "
-      f"weapon {len(weapons)} · badge {len(badges)} (sin texto: {missing}) · banner {len(banners)}/{len(files)} → {dest} ({dest.stat().st_size // 1024} KB)")
+      f"weapon {len(weapons)}, badge {len(badges)} (sin texto: {missing}), banner {len(banners)}/{len(files)} --> {dest} ({dest.stat().st_size // 1024} KB)")

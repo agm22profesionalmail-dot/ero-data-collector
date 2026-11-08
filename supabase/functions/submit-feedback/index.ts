@@ -184,7 +184,7 @@ function notifyPayload(row: Row) {
     : row.contact_method === "none"
       ? "Sin contacto (no se le puede avisar)"
           : `<@${row.contact_discord_id}> - ${row.contact_discord_name ?? "?"} (\`${row.contact_discord_id}\`)`;
-  const page = row.page ? `${SITE_URL}${row.page.startsWith("/") ? "" : "/"}${row.page}` : "—";
+  const page = row.page ? `${SITE_URL}${row.page.startsWith("/") ? "" : "/"}${row.page}` : "-";
   return {
     allowed_mentions: { parse: [] as string[] },
     embeds: [{

@@ -39,9 +39,5 @@ for r in rows:
 
 dest = Path(__file__).resolve().parent.parent / "js" / "extra-banners.js"
 dest.write_text(
-    "// AUTO-GENERADO por tools/build_extra_banners.py — no editar a mano.\n"
-    "// Banners oficiales de Splatoon 3 ausentes en el catálogo de SeymourSchlong/splashtags.\n"
-    f"// RSDB NamePlateBgInfo (mush {ver}); imágenes desde Leanny/splat3/images/npl.\n"
-    "//   f = fichero (sin extensión)   c = color del texto (hex sRGB)   s = sección\n"
     "export default " + json.dumps(out, separators=(",", ":")) + ";\n", encoding="utf-8")
-print(f"mush {ver}: {len(out)} banners extra → {dest}")
+print(f"mush {ver}: {len(out)} banners extra --> {dest}")
