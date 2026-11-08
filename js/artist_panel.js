@@ -38,6 +38,9 @@ const S = {
     render_beta: "*3D renders are in beta, expect errors.",
     empty: "No players in your group yet.",
     no_alias: "No alias",
+    oc_full_name: "Full name",
+    oc_traits: "Traits / personality",
+    oc_description: "General description",
     view: "View sheet",
     render_soon: "Render coming soon",
     render_variant: "Render of this version coming soon",
@@ -107,6 +110,9 @@ const S = {
     render_beta: "*Renderizados 3D en fase beta, espera errores.",
     empty: "Aún no hay jugadores en tu grupo.",
     no_alias: "Sin alias",
+    oc_full_name: "Nombre completo",
+    oc_traits: "Rasgos / personalidad",
+    oc_description: "Descripción general",
     view: "Ver ficha",
     render_soon: "Render en preparación",
     render_variant: "Render de esta versión en preparación",
@@ -536,6 +542,7 @@ export function renderArtistPanel(container, { session, profile, actions } = {})
         { class: "edc-pcard-main" },
         el("div", { class: "edc-pcard-name" }, p.alias || ta("no_alias")),
         renderBanner(p, { size: "detail", interactive: true }),
+        renderOcInfo(p),
         renderSheet(p)
       )
     ));
@@ -886,6 +893,21 @@ function ensureStripOutsideCloser() {
       return;
     closeAllChoiceStrips(null);
   });
+}
+function renderOcInfo(p) {
+  const rows = [["oc_full_name", p.oc_full_name], ["oc_traits", p.oc_traits], ["oc_description", p.oc_description]].filter(([, v]) => v);
+  if (!rows.length)
+    return null;
+  return el(
+    "div",
+    { class: "edc-oc-info" },
+    rows.map(([k, v]) => el(
+      "div",
+      { class: "edc-oc-field" },
+      el("span", {}, ta(k)),
+      el("div", { style: "white-space:pre-wrap;color:var(--text)" }, v)
+    ))
+  );
 }
 function renderSheet(p) {
   const s = sheetView(p);

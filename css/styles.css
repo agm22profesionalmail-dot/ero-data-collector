@@ -1977,6 +1977,19 @@ body:has(.edc-save-bar) {
   accent-color: var(--accent);
   cursor: pointer;
 }
+.edc-oc-info {
+  margin-top: 12px;
+}
+.edc-oc-field {
+  display: block;
+  margin-top: 10px;
+  font-size: .85rem;
+  color: var(--muted);
+}
+.edc-oc-field span {
+  display: block;
+  margin-bottom: 4px;
+}
 .edc-apply {
   max-width: 640px;
   margin: 0 auto;

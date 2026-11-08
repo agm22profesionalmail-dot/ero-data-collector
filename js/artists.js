@@ -135,12 +135,56 @@ function withName(key, name) {
   });
   return out;
 }
+const OC_FIELDS = [
+  { key: "oc_full_name", label: "oc_full_name", max: 80, multiline: false },
+  { key: "oc_traits", label: "oc_traits", max: 300, multiline: true },
+  { key: "oc_description", label: "oc_description", max: 1000, multiline: true }
+];
+export function renderOcInfo(container, state) {
+  clear(container);
+  const card = el(
+    "div",
+    { class: "edc-oc-info" },
+    el("div", { class: "edc-ref-kicker" }, t("oc_info_title")),
+    el("p", { class: "edc-ref-note" }, t("oc_info_note"))
+  );
+  for (const f of OC_FIELDS) {
+    const input = el(f.multiline ? "textarea" : "input", {
+      class: f.multiline ? "edc-input edc-textarea" : "edc-input",
+      maxlength: String(f.max),
+      placeholder: t(f.label + "_ph")
+    });
+    input.value = state[f.key] || "";
+    input.addEventListener("input", () => {
+      state[f.key] = input.value;
+    });
+    card.append(el("label", { class: "edc-oc-field" }, el("span", {}, t(f.label)), input));
+  }
+  container.append(card);
+}
+export async function saveOcInfo(playerId, state) {
+  const { error } = await supabase.rpc("player_set_oc_info", {
+    p_player_id: playerId,
+    p_full_name: state.oc_full_name || "",
+    p_traits: state.oc_traits || "",
+    p_description: state.oc_description || ""
+  });
+  if (error)
+    throw error;
+}
 export function renderRefConsent(container, artist, state, onChange) {
   clear(container);
   const input = el("input", { type: "checkbox" });
+  const ocBox = el("div");
+  const syncOc = () => {
+    ocBox.hidden = !input.checked;
+    if (input.checked && !ocBox.firstChild)
+      renderOcInfo(ocBox, state);
+  };
   input.checked = state._refConsent === true;
   input.addEventListener("change", () => {
     state._refConsent = input.checked;
+    syncOc();
     onChange && onChange(state);
   });
   container.append(el(
@@ -149,8 +193,10 @@ export function renderRefConsent(container, artist, state, onChange) {
     el("div", { class: "edc-ref-kicker" }, t("ref_kicker")),
     el("p", { class: "edc-ref-text" }, ...withName("ref_intro", artist.name)),
     el("label", { class: "edc-check" }, input, el("span", {}, ...withName("ref_consent", artist.name))),
+    ocBox,
     el("div", { class: "edc-ref-note" }, t("ref_optional"))
   ));
+  syncOc();
 }
 export const CHAR_FIELDS = [
   "player_type",

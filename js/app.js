@@ -39,6 +39,8 @@ import {
   resolveRefArtist,
   needsRefConsent,
   renderRefConsent,
+  renderOcInfo,
+  saveOcInfo,
   clearRef,
   isApplyRoute,
   goApply,
@@ -1016,6 +1018,10 @@ function renderEditor() {
     const ref = el("div");
     appEl().append(ref);
     renderRefConsent(ref, refArtist, state);
+  } else if (mode !== "artist_custom" && refArtist && (state._linkedArtists || []).includes(refArtist.id)) {
+    const oc = el("div", { class: "edc-card edc-ref-card" });
+    appEl().append(oc);
+    renderOcInfo(oc, state);
   }
   const preview = el("div", { class: "edc-card edc-preview" });
   appEl().append(preview);
@@ -1215,6 +1221,8 @@ async function doSave(btn, status) {
     state._linksLoaded = true;
     if (consenting)
       await linkArtist(refArtist.id, state, rpcPlayerId(ch));
+    if (consenting || refArtist && (state._linkedArtists || []).includes(refArtist.id))
+      await saveOcInfo(state._charId, state);
     await ov.phase(P.reg, 88);
     if (state.banner_path)
       state.banner_url = getBannerUrl(state.banner_path, state.banner_sha256);
@@ -1268,7 +1276,10 @@ function stateFromRow(row) {
     "anim_name",
     "banner_path",
     "banner_sha256",
-    "splattag_config"
+    "splattag_config",
+    "oc_full_name",
+    "oc_traits",
+    "oc_description"
   ];
   for (const k of keys)
     if (row[k] !== null && row[k] !== void 0)
