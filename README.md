@@ -8,13 +8,13 @@ Ko-fi: https://ko-fi.com/zerosplatoon
 
 ## What it does
 
-Players sign in with Discord or X and build their character piece by piece: species, skin and eye colour, hair, eyebrows, legs, gear with ALT variants, weapon and pose. Ink colour can be copied as HEX, RGB or HSL. There is a Splattag creator built in, or you can upload your own banner. Each character gets a 3D render you can spin, and the sheet can be edited whenever you like.
+Players sign in with Discord or X, or create an account with just a username and password, and build their character piece by piece: species, skin and eye colour, hair, eyebrows, legs, gear with ALT variants, weapon and pose. Ink colour can be copied as HEX, RGB or HSL. There is a Splattag creator built in, or you can upload your own banner. Each character gets a 3D render you can spin, and the sheet can be edited whenever you like.
 
 Artists apply at /?apply and get their own link. Characters shared through it show up in the artist panel with full references. Bugs and suggestions go through /?feedback.
 
 Every account has one character. Extra slots are given away in free prize draws.
 
-Only your username, avatar and account ID are read from Discord or X, and nothing is posted on your behalf. Uploads are PNG only and are checked before use. Minimum age is 14. Offensive content or hate symbols lead to a ban.
+Only your username, avatar and account ID are read from Discord or X, and nothing is posted on your behalf. Uploads are PNG only and are checked before use. Minimum age is 14. Offensive content or hate symbols lead to a ban. Accounts with a username and password keep the username you choose and a securely stored password. Creating one or signing in to it uses a Cloudflare Turnstile security check. They have no password recovery and are deleted after 180 days without activity unless Discord or X is linked.
 
 ## Built with
 

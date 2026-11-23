@@ -1,11 +1,13 @@
 import { artistTermsHtml } from "./artist_terms.js";
-import { DEFAULT_PLAYER, SPECIES, X_LOGIN_ENABLED, SHARE_OC_PUBLIC, SHARE_OC_USERS } from "./config.js";
+import { DEFAULT_PLAYER, SPECIES, X_LOGIN_ENABLED, PASSWORD_LOGIN_ENABLED, INACTIVE_DAYS, SHARE_OC_PUBLIC, SHARE_OC_USERS } from "./config.js";
+import { isAccountRoute, goAccount, leaveAccount, renderAccount, dropCaptcha } from "./account.js";
 import { openShareDialog, shareOptsFor } from "./share_card.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 import { isConfigured, supabase } from "./supabase.js";
 import {
   signInWithDiscord,
   signInWithX,
+  deleteMyAccount,
   linkX,
   linkDiscord,
   unlinkX,
@@ -178,14 +180,34 @@ function renderAuthArea() {
         ));
       }
       if (!p.hasDiscord)
-        chip.append(el("button", { class: "edc-btn edc-btn-sm", onClick: () => doLink("discord") }, t("link_discord")));
+        chip.append(el(
+          "button",
+          { class: "edc-btn edc-btn-sm edc-btn-discord-sm", onClick: () => doLink("discord") },
+          el("span", { class: "edc-x-mini", html: discordSvg(12) }),
+          t("link_discord")
+        ));
     }
+    if (p.username)
+      chip.append(el("button", { class: "edc-btn edc-btn-sm", onClick: doDeleteAccount }, t("delete_account")));
     chip.append(el("button", { class: "edc-btn edc-btn-sm", onClick: async () => {
       forgetPanelKey();
       forgetAdmin();
       await signOut();
     } }, t("logout")));
     area.append(chip);
+  }
+}
+async function doDeleteAccount() {
+  if (!window.confirm(t("delete_account_confirm")))
+    return;
+  try {
+    await deleteMyAccount();
+    forgetPanelKey();
+    forgetAdmin();
+    toast(t("delete_account_done"), "ok");
+  } catch (e) {
+    toast(t("delete_account_err"), "err");
+    console.warn("delete account:", e);
   }
 }
 const LINK_KEY = "edc_link_pending";
@@ -368,7 +390,7 @@ function renderLogin() {
         "div",
         { class: "edc-hero-copy" },
         el("h2", { class: "edc-hero-title" }, t("login_title")),
-        el("p", { class: "edc-hero-desc" }, t(X_LOGIN_ENABLED ? "login_desc_x" : "login_desc")),
+        el("p", { class: "edc-hero-desc" }, t(X_LOGIN_ENABLED ? (PASSWORD_LOGIN_ENABLED ? "login_desc_x_pw" : "login_desc_x") : "login_desc")),
         el(
           "div",
           { class: "edc-hero-ctas" },
@@ -381,8 +403,14 @@ function renderLogin() {
           X_LOGIN_ENABLED && el(
             "button",
             { class: "edc-btn edc-btn-x edc-hero-cta", onClick: doLoginX },
-            el("span", { html: xSvg(18) }),
+            el("span", { html: xSvg(20) }),
             t("login_btn_x")
+          ),
+          PASSWORD_LOGIN_ENABLED && el(
+            "button",
+            { class: "edc-btn edc-btn-odc edc-hero-cta", type: "button", onClick: openAccount },
+            el("img", { class: "edc-btn-odc-icon", src: "assets/favicon.png", alt: "", width: "20", height: "20" }),
+            t("login_btn_odc")
           )
         ),
         X_LOGIN_ENABLED && el("p", { class: "edc-login-note" }, t("login_dup_note")),
@@ -413,6 +441,7 @@ async function doLoginX() {
   }
 }
 async function renderApp() {
+  dropCaptcha();
   clear(appEl());
   const loading = el("div", { class: "edc-loading" }, el("div", { class: "edc-inkloader" }), el("div", {}, t("loading_data")));
   appEl().append(loading);
@@ -574,7 +603,7 @@ const activeChar = () => chars.find((c) => c.id === activeCharId) || null;
 const hasRecord = () => chars.some((c) => !c.isNew);
 const isSaved = (c) => !!c && !c.isNew;
 const usableChars = () => chars.filter((c) => !c.locked);
-const baseAlias = () => profile?.discord_name || profile?.x_name || profile?.x_username || "";
+const baseAlias = () => profile?.discord_name || profile?.x_name || profile?.x_username || profile?.username || "";
 function charFromRow(row) {
   const s = stateFromRow(row);
   const slot = Number.isInteger(row.slot) ? row.slot : 0;
@@ -1296,9 +1325,13 @@ function updateNavLinks() {
   const navLinks = $("navLinks");
   if (!navLinks)
     return;
-  navLinks.hidden = !!banned || isAdminRoute() || isPanelRoute() || isApplyRoute() || isFeedbackRoute();
+  navLinks.hidden = !!banned || isAdminRoute() || isPanelRoute() || isApplyRoute() || isFeedbackRoute() || isAccountRoute();
 }
 function route() {
+  if (isAccountRoute() && (session?.user || !PASSWORD_LOGIN_ENABLED))
+    history.replaceState(null, "", window.location.pathname);
+  if (!isAccountRoute())
+    dropCaptcha();
   setMainWide(false);
   updateNavLinks();
   if (!isConfigured()) {
@@ -1326,6 +1359,10 @@ function route() {
     renderFeedbackView();
     return;
   }
+  if (isAccountRoute()) {
+    renderAccount(appEl(), { actions: { back: closeAccount } });
+    return;
+  }
   if (session?.user)
     renderApp();
   else
@@ -1347,6 +1384,20 @@ function openApply() {
 }
 function closeApply() {
   if (goHome()) {
+    route();
+    renderFooter();
+  }
+}
+function openAccount() {
+  if (goAccount()) {
+    route();
+    renderFooter();
+    window.scrollTo({ top: 0 });
+  }
+}
+function closeAccount() {
+  dropCaptcha();
+  if (leaveAccount()) {
     route();
     renderFooter();
   }
@@ -1404,7 +1455,7 @@ async function init() {
     b.addEventListener("click", () => setLang(b.dataset.lang));
   onLangChange(() => {
     applyStaticI18n();
-    if (!isConfigured() || isApplyRoute() || isAdminRoute() || isPanelRoute() || isFeedbackRoute()) {
+    if (!isConfigured() || isApplyRoute() || isAdminRoute() || isPanelRoute() || isFeedbackRoute() || isAccountRoute()) {
       route();
       return;
     }
@@ -1513,6 +1564,7 @@ function helpHtml(lang) {
 }
 function legalHtml(lang) {
   const X = X_LOGIN_ENABLED;
+  const PW = PASSWORD_LOGIN_ENABLED;
   if (lang === "es")
     return `
 <p><b>Aviso:</b> Este sitio es un proyecto de fans para organizar contenido de la comunidad. Las donaciones recibidas se destinan a financiar a los artistas activos de la web. <b>No está afiliado, asociado, autorizado ni patrocinado por Nintendo</b> ni ninguna de sus filiales.</p>
@@ -1526,7 +1578,8 @@ function legalHtml(lang) {
   <li><b>Configuración del generador de Splattag</b> - si usaste el creador integrado, guardamos también los ajustes del diseño (banner elegido, nombre, título, insignias…) para que puedas editarlos más adelante sin perder tu configuración.</li>
 </ul>
 ${X ? `<p><b>Cuenta de X (opcional):</b> si entras con X o vinculas tu cuenta de X, guardamos en tu ficha únicamente tu nombre de usuario (@), tu nombre público, tu avatar y el identificador numérico de la cuenta, con el mismo fin de identificarte en la comunidad. X también nos facilita tu dirección de email confirmada, que gestiona exclusivamente el sistema de autenticación (Supabase Auth) para identificar tu cuenta; no se guarda en la ficha ni se usa para enviarte comunicaciones. La pantalla de autorización de X solicita lectura de publicaciones y acceso sin conexión porque X lo exige técnicamente para el inicio de sesión: no leemos tus publicaciones, seguidores ni mensajes, y no publicamos nada en tu nombre. Puedes desvincular X en cualquier momento desde la cabecera del sitio (siempre que tengas otra cuenta vinculada).</p>` : ""}
-<p><b>Finalidad:</b> preparar contenido y fotos para eventos de la comunidad, mostrar tu ficha a los artistas que autorices, gestionar sorteos y reportes y proteger el servicio frente a abusos. No usamos tus datos para publicidad, ni para entrenar modelos de IA, ni para nada que no esté descrito aquí. La web no incluye rastreadores, anuncios, scripts de terceros ni nada relacionado con criptomonedas. No se venden ni ceden datos a terceros con fines publicitarios.</p>
+${PW ? `<p><b>Cuenta con usuario y contraseña (opcional):</b> puedes crear una cuenta sin usar Discord ni X. Guardamos el usuario que elijas y tu contraseña, que se almacena protegida y que nosotros no podemos ver. Cada usuario solo puede existir una vez y se asigna a quien lo reclame primero: si otra persona ya lo ha tomado, tendrás que elegir otro. No te pedimos email, nombre real ni ningún otro dato personal. Como en cualquier inicio de sesión, el sistema registra la fecha y la IP de tus accesos, y para crear la cuenta o entrar se usa una comprobación de seguridad de Cloudflare. Estas cuentas no tienen recuperación de contraseña: si la pierdes, no podremos devolverte el acceso. Si más adelante vinculas Discord o X, la cuenta deja de estar sujeta al borrado por inactividad.</p>` : ""}
+<p><b>Finalidad:</b> preparar contenido y fotos para eventos de la comunidad, mostrar tu ficha a los artistas que autorices, gestionar sorteos y reportes y proteger el servicio frente a abusos. No usamos tus datos para publicidad, ni para entrenar modelos de IA, ni para nada que no esté descrito aquí. La web no incluye rastreadores, anuncios, scripts de terceros ni nada relacionado con criptomonedas. La única excepción es la comprobación de seguridad de Cloudflare, que solo se carga si abres la página de cuenta con usuario y contraseña. No se venden ni ceden datos a terceros con fines publicitarios.</p>
 <p><b>Responsable:</b> ZeroSplat (ERO's Team). Para cualquier cuestión sobre tus datos, usa el apartado «Reportar un fallo / Sugerencias» del pie de la web.</p>
 <p><b>Base jurídica:</b> tu ficha y tu cuenta se tratan para prestar el servicio que solicitas; compartirlos con un artista, solo con tu consentimiento; los reportes, el sorteo y el control de abusos, por interés legítimo en gestionar y proteger el servicio.</p>
 <p><b>Destinatarios:</b> proveedores técnicos que nos ayudan a alojar y administrar el servicio (Supabase, Cloudflare y herramientas de administración del proyecto). Algunas tareas de administración (leer reportes y mensajes, gestionar solicitudes de artista y ayudar a los artistas de la beta con sus peticiones) se hacen con ayuda de un asistente de IA, por lo que su contenido puede ser tratado por ese proveedor. Si alguno trata datos fuera del Espacio Económico Europeo, se aplican las garantías previstas en el RGPD, como las cláusulas contractuales tipo o las decisiones de adecuación.</p>
@@ -1534,9 +1587,9 @@ ${X ? `<p><b>Cuenta de X (opcional):</b> si entras con X o vinculas tu cuenta de
 <p><b>Enlaces de artistas (opcional):</b> algunos artistas de la comunidad tienen un enlace personal (URL con <code>?ref=</code>). Si te registras a través de uno de esos enlaces y marcas la casilla de consentimiento, autorizas expresamente a ese artista concreto, el que aparece con nombre en la casilla, a ver dentro de un panel privado tu configuración de personaje (especie, género, piel, ojos, peinado, cejas, gear, color de tinta y alias), tu banner y tu contacto (nombre de usuario y avatar de Discord${X ? ", y, si la vinculaste, tu @ de X" : ""}). Se trata de material de referencia visual para poder dibujarte o hacerte comisiones: el panel no permite descargar tu fichero de configuración ni los datos en bruto (muestra las opciones elegidas como referencia visual, nunca el arma ni la animación). El consentimiento es voluntario; si no marcas la casilla, tu personaje se guarda igual y no se comparte con nadie. Puedes retirar el consentimiento en cualquier momento enviando un mensaje desde el apartado «Reportar un fallo / Sugerencias» y desasociaremos tu ficha de ese artista.</p>
 <p><b>Normas de contenido:</b> todo lo que añadas a la web, alias, Splashtag (nombre, título, textos o imágenes), insignias o cualquier otro campo, tiene que ser respetuoso. No se permite contenido inapropiado, ofensivo, de odio, sexista, machista, racista, homófobo o sexual, ni símbolos de odio (por ejemplo, símbolos nazis). Si una cuenta incumple estas normas, podemos borrar ese contenido y <b>banear la cuenta de la web</b> sin previo aviso.</p>
 <p><b>Edad mínima:</b> debes tener al menos 14 años para usar este servicio. Si eres menor de 14 años, necesitas el consentimiento de tu padre, madre o tutor legal.</p>
-<p><b>Tus derechos:</b> puedes consultar, modificar o vaciar tu ficha en cualquier momento volviendo a entrar con ${X ? "tu cuenta de Discord o X" : "tu Discord"}. Para eliminar todos tus datos por completo, envía un mensaje desde el apartado «Reportar un fallo / Sugerencias» (pie de la web) pidiéndolo; antes de borrar nada comprobaremos que la solicitud procede de tu cuenta. Responderemos a solicitudes de acceso, rectificación o supresión en un plazo máximo de 30 días. Por el mismo medio puedes oponerte al tratamiento, pedir su limitación o la portabilidad de tus datos, y tienes derecho a presentar una reclamación ante la Agencia Española de Protección de Datos (aepd.es).</p>
-<p><b>Conservación:</b> guardamos tu ficha mientras mantengas tu cuenta y hasta 30 días después de que pidas eliminarla. Los reportes se borran 7 días después de resolverse. De las cuentas baneadas conservamos el ID, el alias y el motivo durante 2 años.</p>
-<p><b>Almacenamiento:</b> los datos se guardan en Supabase (base de datos y almacenamiento de archivos); los banners y los renders 3D también se guardan en Cloudflare R2, y la web se sirve desde Cloudflare. Para mostrar la interfaz se cargan recursos de jsDelivr (generador de Splashtag, insignias y tipografías del juego), y los avatares se cargan desde los servidores de Discord o X; estos servicios pueden ver tu dirección IP al cargar la página. En los formularios de solicitud de artista y de reportes, para comprobar que el dominio de tu email existe, se consulta ese dominio (no la dirección completa) a los servicios DNS públicos de Cloudflare y Google. Este sitio guarda en el almacenamiento local de tu navegador (localStorage) tu idioma preferido, el estado del generador de Splashtag, tu sesión de inicio (gestionada por Supabase Auth), una caché de las direcciones temporales de tus imágenes (banner y render, válidas 7 horas) y, si llegaste por el enlace de un artista, su código durante 24 horas. En el almacenamiento de sesión (sessionStorage, que se borra al cerrar la pestaña) guarda el borrador del formulario de reportes y, solo para artistas y administradores, la clave o el token de acceso a su panel. Sin cookies de terceros ni rastreo publicitario. Al diseñar tu banner con el generador integrado, confirmas que los datos que introduces (nombre, alias, ID) no infringen derechos de terceros.</p>
+<p><b>Tus derechos:</b> puedes consultar, modificar o vaciar tu ficha en cualquier momento volviendo a entrar con ${X ? "tu cuenta de Discord o X" : "tu Discord"}${PW ? " o con tu usuario y contraseña" : ""}.${PW ? " Si entras con usuario y contraseña, puedes borrar la cuenta tú mismo con el botón «Borrar cuenta» de la cabecera, sin escribirnos." : ""} Para eliminar todos tus datos por completo, envía un mensaje desde el apartado «Reportar un fallo / Sugerencias» (pie de la web) pidiéndolo; antes de borrar nada comprobaremos que la solicitud procede de tu cuenta. Responderemos a solicitudes de acceso, rectificación o supresión en un plazo máximo de 30 días. Por el mismo medio puedes oponerte al tratamiento, pedir su limitación o la portabilidad de tus datos, y tienes derecho a presentar una reclamación ante la Agencia Española de Protección de Datos (aepd.es).</p>
+<p><b>Conservación:</b> guardamos tu ficha mientras mantengas tu cuenta y hasta 30 días después de que pidas eliminarla.${PW ? ` Las cuentas con usuario y contraseña que no tengan Discord ni X vinculados se eliminan, junto con su ficha, tras ${INACTIVE_DAYS} días sin actividad. No se envía aviso previo, ya que no disponemos de ningún dato de contacto.` : ""} Los reportes se borran 7 días después de resolverse. De las cuentas baneadas conservamos el ID, el alias y el motivo durante 2 años.</p>
+<p><b>Almacenamiento:</b> los datos se guardan en Supabase (base de datos y almacenamiento de archivos); los banners y los renders 3D también se guardan en Cloudflare R2, y la web se sirve desde Cloudflare. Para mostrar la interfaz se cargan recursos de jsDelivr (generador de Splashtag, insignias y tipografías del juego), y los avatares se cargan desde los servidores de Discord o X; estos servicios pueden ver tu dirección IP al cargar la página. Cloudflare también la ve si abres la página de cuenta con usuario y contraseña, por su comprobación de seguridad. En los formularios de solicitud de artista y de reportes, para comprobar que el dominio de tu email existe, se consulta ese dominio (no la dirección completa) a los servicios DNS públicos de Cloudflare y Google. Este sitio guarda en el almacenamiento local de tu navegador (localStorage) tu idioma preferido, el estado del generador de Splashtag, tu sesión de inicio (gestionada por Supabase Auth), una caché de las direcciones temporales de tus imágenes (banner y render, válidas 7 horas) y, si llegaste por el enlace de un artista, su código durante 24 horas. En el almacenamiento de sesión (sessionStorage, que se borra al cerrar la pestaña) guarda el borrador del formulario de reportes y, solo para artistas y administradores, la clave o el token de acceso a su panel. Sin cookies de terceros ni rastreo publicitario. Al diseñar tu banner con el generador integrado, confirmas que los datos que introduces (nombre, alias, ID) no infringen derechos de terceros.</p>
 <h4>Créditos</h4>
 <p>El creador de splattags está basado en el proyecto de código abierto <a href="https://github.com/SeymourSchlong/splashtags" target="_blank" rel="noopener">Splashtag Creator</a> (<a href="https://splashtagmaker.com/" target="_blank" rel="noopener">splashtagmaker.com</a>), licencia GPL-3.0. Todo el mérito es de sus autores:</p>
 <ul>
@@ -1565,7 +1618,8 @@ ${X ? `<p><b>Cuenta de X (opcional):</b> si entras con X o vinculas tu cuenta de
   <li><b>Splattag generator settings</b> - if you used the built-in creator, we also save your design settings (chosen banner, name, title, badges…) so you can edit them later without losing your configuration.</li>
 </ul>
 ${X ? `<p><b>X account (optional):</b> if you sign in with X or link your X account, your sheet only stores your username (@), display name, avatar and the account's numeric ID, for the same purpose of identifying you within the community. X also provides us with your confirmed email address, which is handled exclusively by the authentication system (Supabase Auth) to identify your account; it is not stored in your sheet or used to contact you. X's authorization screen asks for post reading and offline access because X technically requires them for sign-in: we do not read your posts, followers or messages, and nothing is ever posted on your behalf. You can unlink X at any time from the site header (as long as another account remains linked).</p>` : ""}
-<p><b>Purpose:</b> to prepare content and photos for community events, show your sheet to the artists you authorize, run prize draws and reports, and protect the service from abuse. We do not use your data for advertising, to train AI models, or for anything not described here. The site includes no trackers, ads, third-party scripts or anything related to cryptocurrency. We do not sell or share your data with third parties for advertising.</p>
+${PW ? `<p><b>Username and password account (optional):</b> you can create an account without using Discord or X. We store the username you choose and your password, which is kept protected and which we cannot see. Each username can only exist once and goes to whoever claims it first: if someone else has already taken it, you will have to choose another. We do not ask for your email, real name or any other personal data. As with any sign-in, the system records the date and IP of your logins, and a Cloudflare security check is used to create the account or sign in. These accounts have no password recovery: if you lose your password, we cannot give you back access. If you later link Discord or X, the account is no longer subject to deletion for inactivity.</p>` : ""}
+<p><b>Purpose:</b> to prepare content and photos for community events, show your sheet to the artists you authorize, run prize draws and reports, and protect the service from abuse. We do not use your data for advertising, to train AI models, or for anything not described here. The site includes no trackers, ads, third-party scripts or anything related to cryptocurrency. The only exception is the Cloudflare security check, which only loads if you open the username and password page. We do not sell or share your data with third parties for advertising.</p>
 <p><b>Controller:</b> ZeroSplat (ERO's Team). For anything about your data, use the "Report a bug / Suggestions" section in the site footer.</p>
 <p><b>Legal basis:</b> your sheet and account are processed to provide the service you request; sharing them with an artist, only with your consent; reports, the prize draw and abuse control, on the basis of our legitimate interest in running and protecting the service.</p>
 <p><b>Recipients:</b> technical providers that help us host and administer the service (Supabase, Cloudflare and project administration tools). Some administration tasks (reading reports and messages, managing artist applications and helping beta artists with their requests) are done with the help of an AI assistant, so their content may be processed by that provider. If any of them processes data outside the European Economic Area, the safeguards provided by the GDPR apply, such as standard contractual clauses or adequacy decisions.</p>
@@ -1573,9 +1627,9 @@ ${X ? `<p><b>X account (optional):</b> if you sign in with X or link your X acco
 <p><b>Artist links (optional):</b> some community artists have a personal link (URL with <code>?ref=</code>). If you sign up through one of those links and tick the consent box, you explicitly authorize that specific artist, the one named next to the box, to view inside a private panel your character configuration (species, gender, skin tone, eye color, hair, eyebrows, gear, ink color and alias), your banner and your contact (Discord username and avatar${X ? ", and, if you linked it, your X @" : ""}). This is visual reference material so they can draw or take commissions from you: the panel does not allow downloading your configuration file or the raw data (it shows the chosen options as visual reference, never your weapon or animation). Consent is voluntary; if you leave the box unticked, your character is saved as usual and shared with no one. You can withdraw consent at any time by sending a message from the "Report a bug / Suggestions" section and your sheet will be disassociated from that artist.</p>
 <p><b>Content rules:</b> everything you add to the site, alias, Splashtag (name, title, text or images), badges or any other field, must be respectful. Inappropriate, offensive, hateful, sexist, misogynistic, racist, homophobic or sexual content is not allowed, and neither are hate symbols (for example, Nazi symbols). If an account breaks these rules, we may remove that content and <b>ban the account from the site</b> without prior notice.</p>
 <p><b>Minimum age:</b> you must be at least 14 years old to use this service. If you are under 14, you need parental or legal guardian consent.</p>
-<p><b>Your rights:</b> you can view, edit or clear your sheet at any time by logging in again with ${X ? "your Discord or X account" : "your Discord"}. To fully delete your data, send a message from the "Report a bug / Suggestions" section (site footer) asking for it; before deleting anything we will check that the request comes from your account. We will respond to access, rectification or deletion requests within 30 days. Through the same channel you can object to the processing, ask for it to be restricted or request portability of your data, and you have the right to lodge a complaint with your data protection authority (in Spain, the AEPD, aepd.es).</p>
-<p><b>Retention:</b> we keep your sheet while you keep your account and for up to 30 days after you ask for it to be deleted. Reports are deleted 7 days after they are resolved. For banned accounts we keep the ID, alias and reason for 2 years.</p>
-<p><b>Storage:</b> data is stored in Supabase (database and file storage); banners and 3D renders are also stored in Cloudflare R2, and the site is served from Cloudflare. To display the interface, resources are loaded from jsDelivr (Splashtag generator, badges and game fonts), and avatars are loaded from Discord or X servers; these services can see your IP address when the page loads. In the artist application and report forms, to check that your email domain exists, that domain (not the full address) is looked up on the public DNS services of Cloudflare and Google. This site keeps in your browser's local storage (localStorage) your preferred language, the Splashtag generator state, your sign-in session (managed by Supabase Auth), a cache of the temporary addresses of your images (banner and render, valid for 7 hours) and, if you arrived through an artist link, that artist's code for 24 hours. Session storage (sessionStorage, cleared when the tab closes) holds the draft of the feedback form and, for artists and administrators only, the key or token that opens their panel. No third-party cookies or advertising trackers. By designing your banner with the built-in generator, you confirm that the data you enter (name, alias, ID) does not infringe third-party rights.</p>
+<p><b>Your rights:</b> you can view, edit or clear your sheet at any time by logging in again with ${X ? "your Discord or X account" : "your Discord"}${PW ? " or with your username and password" : ""}.${PW ? " If you sign in with a username and password, you can delete the account yourself with the \"Delete account\" button in the header, without contacting us." : ""} To fully delete your data, send a message from the "Report a bug / Suggestions" section (site footer) asking for it; before deleting anything we will check that the request comes from your account. We will respond to access, rectification or deletion requests within 30 days. Through the same channel you can object to the processing, ask for it to be restricted or request portability of your data, and you have the right to lodge a complaint with your data protection authority (in Spain, the AEPD, aepd.es).</p>
+<p><b>Retention:</b> we keep your sheet while you keep your account and for up to 30 days after you ask for it to be deleted.${PW ? ` Accounts with a username and password that have no Discord or X linked are deleted, together with their sheet, after ${INACTIVE_DAYS} days without activity. No prior notice is sent, as we have no contact details.` : ""} Reports are deleted 7 days after they are resolved. For banned accounts we keep the ID, alias and reason for 2 years.</p>
+<p><b>Storage:</b> data is stored in Supabase (database and file storage); banners and 3D renders are also stored in Cloudflare R2, and the site is served from Cloudflare. To display the interface, resources are loaded from jsDelivr (Splashtag generator, badges and game fonts), and avatars are loaded from Discord or X servers; these services can see your IP address when the page loads. Cloudflare also sees it if you open the username and password page, because of its security check. In the artist application and report forms, to check that your email domain exists, that domain (not the full address) is looked up on the public DNS services of Cloudflare and Google. This site keeps in your browser's local storage (localStorage) your preferred language, the Splashtag generator state, your sign-in session (managed by Supabase Auth), a cache of the temporary addresses of your images (banner and render, valid for 7 hours) and, if you arrived through an artist link, that artist's code for 24 hours. Session storage (sessionStorage, cleared when the tab closes) holds the draft of the feedback form and, for artists and administrators only, the key or token that opens their panel. No third-party cookies or advertising trackers. By designing your banner with the built-in generator, you confirm that the data you enter (name, alias, ID) does not infringe third-party rights.</p>
 <h4>Credits</h4>
 <p>The splattag creator is based on the open-source project <a href="https://github.com/SeymourSchlong/splashtags" target="_blank" rel="noopener">Splashtag Creator</a> (<a href="https://splashtagmaker.com/" target="_blank" rel="noopener">splashtagmaker.com</a>), GPL-3.0 license. All credit goes to its authors:</p>
 <ul>

@@ -1,18 +1,19 @@
 # Cabeceras para Cloudflare Pages — https://developers.cloudflare.com/pages/configuration/headers/
 #
-# CSP (auditoría 2026-09-27): scripts SOLO del propio origen (supabase-js va
+# CSP (auditoría 2026-09-27): scripts del propio origen y Turnstile (supabase-js va
 # vendorizado en /vendor; no hay scripts inline). Orígenes externos permitidos:
 #  - Supabase (REST/Auth/Storage/Edge Functions + realtime por wss)
 #  - raw.githubusercontent.com (RSDB e imágenes de Flexlion)
 #  - cdn.jsdelivr.net (assets del generador de Splashtag y badges, fijados a commit)
 #  - cloudflare-dns.com / dns.google (comprobación DoH del email en ?apply y ?feedback)
 #  - cdn.discordapp.com / pbs.twimg.com (avatares de Discord y X)
+#  - challenges.cloudflare.com (captcha Turnstile, solo en la página de cuenta con usuario y contraseña)
 #  - pub-*.r2.dev (Cloudflare R2: banners y renders, solo lectura en img-src)
 # style-src lleva 'unsafe-inline' por los atributos style de los SVG inline,
 # el bloque <style> de 404.html; no hay scripts
-# inline ni handlers inline (script-src es solo 'self').
+# inline ni handlers inline (script-src es 'self' y Turnstile).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://pub-5e28d3ea68944786851f5d81e47de75c.r2.dev https://raw.githubusercontent.com https://cdn.jsdelivr.net https://xwyauyjeteztlevvtydb.supabase.co https://cdn.discordapp.com https://pbs.twimg.com https://abs.twimg.com; connect-src 'self' https://xwyauyjeteztlevvtydb.supabase.co wss://xwyauyjeteztlevvtydb.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net https://cloudflare-dns.com https://dns.google; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://pub-5e28d3ea68944786851f5d81e47de75c.r2.dev https://raw.githubusercontent.com https://cdn.jsdelivr.net https://xwyauyjeteztlevvtydb.supabase.co https://cdn.discordapp.com https://pbs.twimg.com https://abs.twimg.com; connect-src 'self' https://xwyauyjeteztlevvtydb.supabase.co wss://xwyauyjeteztlevvtydb.supabase.co https://raw.githubusercontent.com https://cdn.jsdelivr.net https://cloudflare-dns.com https://dns.google; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
