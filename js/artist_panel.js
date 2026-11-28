@@ -12,7 +12,8 @@ import {
   shoesNames,
   curName,
   altName,
-  eyebrowsFor
+  eyebrowsFor,
+  localPantsRel
 } from "./data.js";
 import { SPECIES, SKIN_TONES, EYE_COLORS, IMG } from "./config.js";
 import { ARTIST_TERMS_VERSION, artistTermsHtml } from "./artist_terms.js";
@@ -711,7 +712,7 @@ export function sheetFromRaw(p) {
     hair_img: hair ? `player/hair/${relRow(hair)}.png` : null,
     brows_img: brows ? `player/eyebrow/${relRow(brows)}_${sp.male ? "M" : "F"}.png` : null,
     legs: bot ? {
-      img: `player/pants/${bot.__RowId}.png`,
+      img: localPantsRel(`player/pants/${bot.__RowId}.png`),
       img_var: bv > 0 ? `player/pants/${bot.__RowId}.${bv}.png` : null,
       img_local: bv > 0 ? `assets/pants/${bot.__RowId}.v${bv}.png` : null,
       variant: bv
@@ -744,7 +745,7 @@ function plainSwatchRow(src, alt) {
 }
 function legsRow(legs) {
   const img = el("img", { alt: "", loading: "lazy" });
-  const base = imgUrl(legs.img);
+  const base = imgUrl(localPantsRel(legs.img));
   if (legs.img_var) {
     img.src = imgUrl(legs.img_var);
     img.onerror = () => {

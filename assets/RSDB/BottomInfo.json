@@ -103,7 +103,7 @@
     "AlphaMaskM": "Btm_00",
     "Id": 300,
     "Label": "オクタスカート",
-    "Order": -1,
+    "Order": 9,
     "VariationNum": 0,
     "__RowId": "Btm_300"
   },
@@ -112,7 +112,7 @@
     "AlphaMaskM": "Btm_06",
     "Id": 310,
     "Label": "オクタスパッツ",
-    "Order": -1,
+    "Order": 10,
     "VariationNum": 0,
     "__RowId": "Btm_310"
   },
