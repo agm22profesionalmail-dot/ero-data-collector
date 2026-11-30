@@ -66,6 +66,7 @@ import {
   renderSheet as renderPlayerSheet,
   setMainWide
 } from "./artist_panel.js";
+import { loadBeta } from "./beta_loader.js";
 import { isFeedbackRoute, goFeedback, leaveFeedback, restoreFeedbackRoute, renderFeedback } from "./feedback.js";
 const KOFI_SUPPORT_URL = "https://ko-fi.com/zerosplatoon/donate";
 const $ = (id) => document.getElementById(id);
@@ -454,7 +455,7 @@ async function renderApp() {
     if (state === null) {
       const [rows, limit] = await Promise.all([loadPlayers(session.user.id), getCharacterLimit()]);
       charLimit = limit;
-      chars = rows.map(charFromRow);
+      chars = rows.filter((r) => r.slot < 3).map(charFromRow);
       if (!chars.length)
         chars = [newChar(0)];
       const main = chars[0];
@@ -486,6 +487,10 @@ function renderModeView() {
     renderEditor();
   else
     renderEditor();
+  betaScreen();
+}
+function betaScreen() {
+  loadBeta(supabase).then((mod) => mod?.applyScreen?.({ mode, app: appEl() }));
 }
 function withName(key, name) {
   return t(key).replace(/\{name\}/g, name);
@@ -790,6 +795,9 @@ function renderPreviewScreen() {
     el("button", { class: "edc-btn edc-btn-primary", type: "button", onClick: startNewMain }, t("chars_create"))
   );
   appEl().append(el("section", { class: "edc-chars", "aria-labelledby": "chars-title" }, head, body, notice));
+  const betaBox = el("div");
+  appEl().append(betaBox);
+  loadBeta(supabase).then((mod) => mod?.mountList({ session, profile, app: appEl(), container: betaBox, back: () => renderModeView() }));
   const help = el("div");
   appEl().append(help);
   renderHelp(help);
@@ -1184,6 +1192,7 @@ async function doSave(btn, status) {
   if (!state.alias || !state.alias.trim()) {
     state._aliasError = true;
     renderEditor();
+    betaScreen();
     toast(t("alias_required"), "err");
     return;
   }

@@ -155,10 +155,6 @@ export async function buildShareCard(opts) {
   const PW = 432, PH = Math.round(PW * ren.height / ren.width), PAD = 12, R_IN = 28, R_OUT = R_IN + PAD;
   const CX = 924, CY = H / 2;
   const shade = mix(ink.splat, "#05070f", 0.8);
-  g.globalAlpha = 0.9;
-  g.drawImage(star, 640, 34, 84, 84);
-  g.drawImage(star, 1116, 560, 60, 60);
-  g.globalAlpha = 1;
   g.save();
   g.translate(CX, CY);
   g.rotate(0.03);
@@ -196,6 +192,10 @@ export async function buildShareCard(opts) {
   roundRect(g, -PW / 2, -PH / 2, PW, PH, R_IN);
   g.stroke();
   g.restore();
+  g.globalAlpha = 0.9;
+  g.drawImage(star, 640, 34, 84, 84);
+  g.drawImage(star, 1116, 560, 60, 60);
+  g.globalAlpha = 1;
   const X = 64;
   g.save();
   g.beginPath();

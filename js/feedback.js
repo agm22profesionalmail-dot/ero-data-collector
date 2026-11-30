@@ -386,7 +386,7 @@ export function renderFeedback(container, { session, profile, actions }) {
       };
       if (draft.method === "email")
         body.email = em;
-      const res = await callFn(body, draft.method === "discord" ? await accessToken() : null);
+      const res = await callFn(body, session?.user ? await accessToken() : null);
       if (!res.ok)
         throw Object.assign(new Error(res.error || "server"), { code: res.error || "server" });
       sent = true;

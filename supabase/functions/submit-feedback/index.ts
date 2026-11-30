@@ -166,7 +166,7 @@ type Row = {
   id: string; created_at: string; kind: Kind; message: string;
   contact_method: "email" | "discord" | "none"; contact_email: string | null;
   contact_discord_id: string | null; contact_discord_name: string | null;
-  page: string | null; lang: string;
+  page: string | null; lang: string; beta: string | null;
 };
 
 const KIND_META: Record<Kind, { label: string; color: number }> = {
@@ -178,7 +178,8 @@ const KIND_META: Record<Kind, { label: string; color: number }> = {
 function notifyPayload(row: Row) {
   const meta = KIND_META[row.kind];
   const firstWords = row.message.replace(/\s+/g, " ").split(" ").slice(0, 8).join(" ");
-  const title = `${meta.label} · ${firstWords.length < 70 ? firstWords : firstWords.slice(0, 67) + "..."}`;
+  const tag = row.beta === "raiders" ? "[BETA RAIDERS] " : "";
+  const title = `${tag}${meta.label} · ${firstWords.length < 70 ? firstWords : firstWords.slice(0, 67) + "..."}`;
   const contact = row.contact_method === "email"
     ? `${row.contact_email}`
     : row.contact_method === "none"
@@ -188,11 +189,12 @@ function notifyPayload(row: Row) {
   return {
     allowed_mentions: { parse: [] as string[] },
     embeds: [{
-      color: meta.color,
+      color: row.beta === "raiders" ? 0xf66808 : meta.color,
       author: { name: "OC Data Collector · Reportes y sugerencias", icon_url: ICON_URL, url: `${SITE_URL}/?feedback` },
       title,
       description: row.message.length > 4000 ? row.message.slice(0, 3997) + "…" : row.message,
       fields: [
+        ...(row.beta === "raiders" ? [{ name: "Betatester", value: "Splatoon Raiders", inline: true }] : []),
         { name: "Contacto", value: contact, inline: false },
         { name: "Idioma", value: row.lang, inline: true },
         { name: "Página", value: page, inline: true },
@@ -265,6 +267,15 @@ async function submit(req: Request, body: SubmitBody) {
     if (!member) return fail(req, "not_member", 403);
   }
 
+  // La marca de betatester sale de la sesion, aunque el contacto sea por email
+  let beta: string | null = null;
+  const su = discord ? null : await userFromRequest(req);
+  const sid = discord ?? (su && discordIdentity(su));
+  if (sid) {
+    const r = await rest(`beta_testers?discord_id=eq.${encodeURIComponent(sid.discordId)}&program=eq.raiders&select=discord_id`);
+    if (r.ok && ((await r.json()) as unknown[]).length) beta = "raiders";
+  }
+
   const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip")
     || (req.headers.get("x-forwarded-for") ?? "").split(",").pop()?.trim() || "";
   const ipHash = ip ? await sha256Hex(`${IP_SALT}|${ip}`) : null;
@@ -296,7 +307,7 @@ async function submit(req: Request, body: SubmitBody) {
       contact_discord_id: discord?.discordId ?? null,
       contact_discord_name: discord?.discordName ?? null,
       user_id: discord?.userId ?? null,
-      page, lang, ip_hash: ipHash,
+      page, lang, ip_hash: ipHash, beta,
     }),
   });
   if (!insert.ok) {

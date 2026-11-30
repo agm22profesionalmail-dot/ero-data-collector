@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
     if (body && body.slot !== undefined && body.slot !== null) slot = body.slot;
     if (body && typeof body.action === "string") action = body.action;
   } catch (_) { /* sin cuerpo: slot 0 */ }
-  if (!Number.isInteger(slot) || slot < 0 || slot > 2) return json(400, { error: "bad_slot" });
+  if (!Number.isInteger(slot) || slot < 0 || slot > 3) return json(400, { error: "bad_slot" });
   const name = slot === 0 ? "banner.png" : `banner_c${slot}.png`;
 
   if (action === "delete") {
@@ -46,8 +46,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   const key = `banners/${user.id}/${name}`;
-  const src = await fetch(`${base}/storage/v1/object/authenticated/banners/${user.id}/${name}`, {
+  const src = await fetch(`${base}/storage/v1/object/authenticated/banners/${user.id}/${name}?t=${Date.now()}`, {
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: auth },
+    cf: { cacheTtl: 0 },
   });
   if (!src.ok) return json(404, { error: "no_banner" });
 
