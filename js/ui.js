@@ -23,6 +23,11 @@ export function el(tag, attrs = {}, ...children) {
   }
   return n;
 }
+export function errCode(e) {
+  console.warn(e);
+  const raw = e?.code || (e instanceof TypeError ? "NETWORK" : e?.status) || "UNKNOWN";
+  return "E-" + String(raw).toUpperCase().replace(/[^A-Z0-9_]/g, "").slice(0, 24);
+}
 export function clear(node) {
   while (node.firstChild)
     node.removeChild(node.firstChild);

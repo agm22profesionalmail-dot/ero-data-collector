@@ -36,7 +36,7 @@ import {
 } from "./store.js";
 import { createRenderSpin } from "./render_spin.js";
 import { renderPoseCard } from "./poses.js";
-import { el, clear, toast } from "./ui.js";
+import { el, clear, toast, errCode } from "./ui.js";
 import {
   captureRefFromUrl,
   resolveRefArtist,
@@ -431,14 +431,14 @@ async function doLogin() {
   try {
     await signInWithDiscord();
   } catch (e) {
-    toast(t("save_err") + e.message, "err");
+    toast(t("save_err") + errCode(e), "err");
   }
 }
 async function doLoginX() {
   try {
     await signInWithX();
   } catch (e) {
-    toast(t("save_err") + e.message, "err");
+    toast(t("save_err") + errCode(e), "err");
   }
 }
 async function renderApp() {
@@ -556,7 +556,7 @@ function renderArtistChoiceScreen() {
       renderModeView();
     } catch (e) {
       shareBtn.disabled = false;
-      errBox.textContent = t("save_err") + e.message;
+      errBox.textContent = t("save_err") + errCode(e);
       errBox.hidden = false;
     }
   });
@@ -1229,8 +1229,8 @@ async function doSave(btn, status) {
     } catch (e) {
       ov2.close();
       status.className = "edc-save-status err";
-      status.textContent = t("save_err") + e.message;
-      toast(t("save_err") + e.message, "err");
+      status.textContent = t("save_err") + errCode(e);
+      toast(t("save_err") + errCode(e), "err");
       btn.disabled = false;
     }
     return;
@@ -1282,7 +1282,7 @@ async function doSave(btn, status) {
     openCharacter(ch.id);
   } catch (e) {
     ov.close();
-    const msg = e?.code === "character_limit" ? t("chars_limit_err") : t("save_err") + e.message;
+    const msg = e?.code === "character_limit" ? t("chars_limit_err") : t("save_err") + errCode(e);
     if (e?.code === "character_limit")
       resetCharacterLimit();
     status.className = "edc-save-status err";
