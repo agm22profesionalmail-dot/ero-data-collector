@@ -701,6 +701,45 @@ const PLACEHOLDER_ICON = '<svg viewBox="0 0 32 32" width="34" height="34" aria-h
 function focusAfterPaint(selector) {
   requestAnimationFrame(() => document.querySelector(selector)?.focus({ preventScroll: true }));
 }
+function renderPoseFixNotice(ch) {
+  const box = el("div");
+  const seenKey = `edc_posefix_${ch.userId}_${ch.slot}`;
+  if (!ch.userId || localStorage.getItem(seenKey))
+    return box;
+  const dir = ch.slot > 0 ? `${ch.userId}/c${ch.slot}` : ch.userId;
+  canLoad(getRenderUrl(`${dir}/posefix.png`)).then(async (affected) => {
+    if (!affected)
+      return;
+    const url = await probeRender(ch);
+    const share = url && shareEnabled() && !renderStale.has(ch.id) ? el("button", {
+      class: "edc-btn edc-btn-sm edc-btn-primary",
+      type: "button",
+      onClick: () => openShareDialog(shareOptsFor(ch, url, profile?.hasDiscord))
+    }, t("share_btn")) : null;
+    const dismiss = () => {
+      localStorage.setItem(seenKey, "1");
+      box.remove();
+    };
+    box.append(el(
+      "div",
+      { class: "edc-card edc-notice edc-posefix", role: "status" },
+      el("img", { src: "assets/pose_icons/PhotoGroup6ER04.png", alt: "" }),
+      el(
+        "div",
+        { class: "edc-posefix-text" },
+        el("strong", {}, t("posefix_title")),
+        el("p", {}, t(share ? "posefix_body_share" : "posefix_body"))
+      ),
+      el(
+        "div",
+        { class: "edc-posefix-actions" },
+        share,
+        el("button", { class: "edc-btn edc-btn-sm", type: "button", onClick: dismiss }, t("posefix_ok"))
+      )
+    ));
+  });
+  return box;
+}
 function openCharacter(id) {
   const ch = chars.find((c) => c.id === id);
   if (!ch || ch.locked)
@@ -983,6 +1022,7 @@ function renderCharacterSheet() {
     renderPlayerBanner(p, { size: "detail", interactive: true }),
     renderPlayerSheet(p)
   );
+  appEl().append(renderPoseFixNotice(ch));
   appEl().append(el(
     "section",
     { class: "edc-chars edc-chars--sheet", "aria-labelledby": "char-name" },

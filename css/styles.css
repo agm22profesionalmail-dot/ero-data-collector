@@ -4031,3 +4031,42 @@ h2.edc-pcard-name {
   display: block;
   border-radius: 50%;
 }
+
+.edc-posefix {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.edc-posefix img {
+  width: 56px;
+  height: auto;
+  flex: none;
+}
+.edc-posefix-text {
+  flex: 1;
+}
+.edc-posefix-text p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.edc-posefix-actions {
+  display: flex;
+  gap: 10px;
+  flex: none;
+}
+@media (max-width: 560px) {
+  .edc-posefix {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .edc-posefix img {
+    width: 44px;
+  }
+  .edc-posefix-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .edc-posefix-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+}
